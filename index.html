@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0d10" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Detector de notas</title>
+
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0d10;
+      --panel: #14181d;
+      --panel-2: #1b2027;
+      --text: #f4f7fa;
+      --muted: #9099a5;
+      --accent: #72e2b7;
+      --danger: #ff7d7d;
+      --border: rgba(255, 255, 255, 0.09);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      min-height: 100%;
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+        "Segoe UI", sans-serif;
+    }
+
+    body {
+      min-height: 100svh;
+      display: grid;
+      place-items: center;
+      padding:
+        max(20px, env(safe-area-inset-top))
+        max(18px, env(safe-area-inset-right))
+        max(20px, env(safe-area-inset-bottom))
+        max(18px, env(safe-area-inset-left));
+    }
+
+    .app {
+      width: min(100%, 440px);
+      display: grid;
+      gap: 16px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 650;
+      letter-spacing: 0.01em;
+    }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 0.82rem;
+      white-space: nowrap;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: #555e68;
+      transition: background 180ms ease, box-shadow 180ms ease;
+    }
+
+    .status.active .status-dot {
+      background: var(--accent);
+      box-shadow: 0 0 0 5px rgba(114, 226, 183, 0.1);
+    }
+
+    .display {
+      min-height: 350px;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      border: 1px solid var(--border);
+      border-radius: 28px;
+      background:
+        radial-gradient(circle at 50% 37%, rgba(114, 226, 183, 0.08), transparent 36%),
+        var(--panel);
+      padding: 32px 20px;
+      overflow: hidden;
+    }
+
+    .note-wrap {
+      width: 100%;
+    }
+
+    .eyebrow {
+      min-height: 1.35em;
+      margin-bottom: 10px;
+      color: var(--muted);
+      font-size: 0.83rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .note-line {
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      line-height: 0.9;
+      min-height: 126px;
+    }
+
+    .note {
+      font-size: clamp(6.8rem, 30vw, 9.6rem);
+      font-weight: 780;
+      letter-spacing: -0.08em;
+      text-shadow: 0 0 40px rgba(114, 226, 183, 0.08);
+    }
+
+    .octave {
+      margin-top: 13px;
+      margin-left: 9px;
+      color: var(--accent);
+      font-size: clamp(1.25rem, 6vw, 1.8rem);
+      font-weight: 750;
+    }
+
+    .alternate {
+      min-height: 1.4em;
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 1rem;
+    }
+
+    .frequency {
+      min-height: 1.45em;
+      margin-top: 18px;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      font-size: 1.08rem;
+      font-weight: 620;
+    }
+
+    .meter {
+      width: min(280px, 82%);
+      height: 5px;
+      margin: 24px auto 0;
+      overflow: hidden;
+      border-radius: 999px;
+      background: var(--panel-2);
+    }
+
+    .meter-fill {
+      width: 0%;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--accent);
+      transition: width 90ms linear;
+    }
+
+    .message {
+      min-height: 1.5em;
+      margin-top: 14px;
+      color: var(--muted);
+      font-size: 0.86rem;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+    }
+
+    button {
+      min-height: 52px;
+      border: 0;
+      border-radius: 16px;
+      padding: 0 20px;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .primary {
+      background: var(--accent);
+      color: #07110d;
+    }
+
+    .primary:active {
+      transform: translateY(1px);
+    }
+
+    .secondary {
+      min-width: 52px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+    }
+
+    .settings {
+      display: none;
+      gap: 12px;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: var(--panel);
+      padding: 16px;
+    }
+
+    .settings.open {
+      display: grid;
+    }
+
+    .setting-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .setting-row label {
+      color: var(--text);
+      font-size: 0.9rem;
+    }
+
+    .setting-row small {
+      display: block;
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: 0.76rem;
+      line-height: 1.35;
+    }
+
+    input[type="range"] {
+      width: 120px;
+      accent-color: var(--accent);
+    }
+
+    .error {
+      color: var(--danger);
+    }
+
+    .footer {
+      color: var(--muted);
+      font-size: 0.75rem;
+      line-height: 1.45;
+      text-align: center;
+    }
+
+    @media (max-height: 660px) {
+      .display {
+        min-height: 290px;
+        padding-top: 22px;
+        padding-bottom: 22px;
+      }
+
+      .note-line {
+        min-height: 105px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="app">
+    <div class="topbar">
+      <h1>Detector de notas</h1>
+      <div class="status" id="status">
+        <span class="status-dot"></span>
+        <span id="statusText">Micrófono apagado</span>
+      </div>
+    </div>
+
+    <section class="display" aria-live="polite">
+      <div class="note-wrap">
+        <div class="eyebrow" id="eyebrow">Pulsa iniciar</div>
+
+        <div class="note-line">
+          <span class="note" id="note">—</span>
+          <span class="octave" id="octave"></span>
+        </div>
+
+        <div class="alternate" id="alternate"></div>
+        <div class="frequency" id="frequency">Esperando micrófono</div>
+
+        <div class="meter" aria-hidden="true">
+          <div class="meter-fill" id="meterFill"></div>
+        </div>
+
+        <div class="message" id="message">
+          Reproduce una nota cerca del teléfono.
+        </div>
+      </div>
+    </section>
+
+    <div class="controls">
+      <button class="primary" id="toggleButton" type="button">Iniciar micrófono</button>
+      <button class="secondary" id="settingsButton" type="button"
+        aria-label="Abrir ajustes" aria-expanded="false">⚙</button>
+    </div>
+
+    <section class="settings" id="settings">
+      <div class="setting-row">
+        <div>
+          <label for="sensitivity">Sensibilidad</label>
+          <small>Sube el valor si detecta ruido ambiental como notas.</small>
+        </div>
+        <input id="sensitivity" type="range" min="2" max="40" value="10" />
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <label for="concertA">Referencia A4</label>
+          <small>No cambia la frecuencia detectada; solo el nombre de la nota más cercana.</small>
+        </div>
+        <input id="concertA" type="range" min="430" max="450" value="440" />
+      </div>
+    </section>
+
+    <div class="footer">
+      Funciona completamente en el navegador. El audio se procesa en el dispositivo y no se guarda.
+    </div>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const NOTE_NAMES_SHARP = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
+      const NOTE_NAMES_FLAT  = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"];
+
+      const status = document.getElementById("status");
+      const statusText = document.getElementById("statusText");
+      const eyebrow = document.getElementById("eyebrow");
+      const noteEl = document.getElementById("note");
+      const octaveEl = document.getElementById("octave");
+      const alternateEl = document.getElementById("alternate");
+      const frequencyEl = document.getElementById("frequency");
+      const messageEl = document.getElementById("message");
+      const meterFill = document.getElementById("meterFill");
+      const toggleButton = document.getElementById("toggleButton");
+      const settingsButton = document.getElementById("settingsButton");
+      const settings = document.getElementById("settings");
+      const sensitivity = document.getElementById("sensitivity");
+      const concertA = document.getElementById("concertA");
+
+      let audioContext = null;
+      let analyser = null;
+      let microphone = null;
+      let mediaStream = null;
+      let sampleBuffer = null;
+      let animationFrame = null;
+      let running = false;
+      let frequencyHistory = [];
+      let lastDetectedAt = 0;
+
+      settingsButton.addEventListener("click", () => {
+        const open = settings.classList.toggle("open");
+        settingsButton.setAttribute("aria-expanded", String(open));
+      });
+
+      toggleButton.addEventListener("click", () => {
+        if (running) {
+          stopListening();
+        } else {
+          startListening();
+        }
+      });
+
+      async function startListening() {
+        if (!navigator.mediaDevices?.getUserMedia) {
+          showError("Este navegador no permite usar el micrófono.");
+          return;
+        }
+
+        try {
+          toggleButton.disabled = true;
+          toggleButton.textContent = "Solicitando permiso…";
+          messageEl.classList.remove("error");
+
+          mediaStream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              echoCancellation: false,
+              noiseSuppression: false,
+              autoGainControl: false,
+              channelCount: 1
+            },
+            video: false
+          });
+
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          audioContext = new AudioContextClass();
+
+          if (audioContext.state === "suspended") {
+            await audioContext.resume();
+          }
+
+          analyser = audioContext.createAnalyser();
+          analyser.fftSize = 8192;
+          analyser.smoothingTimeConstant = 0;
+
+          microphone = audioContext.createMediaStreamSource(mediaStream);
+          microphone.connect(analyser);
+
+          sampleBuffer = new Float32Array(analyser.fftSize);
+          frequencyHistory = [];
+          running = true;
+
+          status.classList.add("active");
+          statusText.textContent = "Escuchando";
+          toggleButton.disabled = false;
+          toggleButton.textContent = "Detener";
+          eyebrow.textContent = "Nota detectada";
+          frequencyEl.textContent = "Escuchando…";
+          messageEl.textContent = "Mantén la fuente de sonido cerca del teléfono.";
+
+          detectLoop();
+        } catch (error) {
+          console.error(error);
+          toggleButton.disabled = false;
+          toggleButton.textContent = "Iniciar micrófono";
+
+          if (error?.name === "NotAllowedError") {
+            showError("Permiso de micrófono denegado. Actívalo en los ajustes del navegador.");
+          } else if (error?.name === "NotFoundError") {
+            showError("No se encontró un micrófono disponible.");
+          } else {
+            showError("No fue posible iniciar el micrófono.");
+          }
+
+          cleanupAudio();
+        }
+      }
+
+      function stopListening() {
+        running = false;
+
+        if (animationFrame) {
+          cancelAnimationFrame(animationFrame);
+          animationFrame = null;
+        }
+
+        cleanupAudio();
+
+        status.classList.remove("active");
+        statusText.textContent = "Micrófono apagado";
+        toggleButton.textContent = "Iniciar micrófono";
+        noteEl.textContent = "—";
+        octaveEl.textContent = "";
+        alternateEl.textContent = "";
+        eyebrow.textContent = "Pulsa iniciar";
+        frequencyEl.textContent = "Esperando micrófono";
+        meterFill.style.width = "0%";
+        messageEl.textContent = "Reproduce una nota cerca del teléfono.";
+      }
+
+      function cleanupAudio() {
+        if (microphone) {
+          try { microphone.disconnect(); } catch (_) {}
+          microphone = null;
+        }
+
+        if (mediaStream) {
+          mediaStream.getTracks().forEach(track => track.stop());
+          mediaStream = null;
+        }
+
+        if (audioContext) {
+          audioContext.close().catch(() => {});
+          audioContext = null;
+        }
+
+        analyser = null;
+        sampleBuffer = null;
+      }
+
+      function detectLoop(timestamp = performance.now()) {
+        if (!running || !analyser || !sampleBuffer || !audioContext) return;
+
+        analyser.getFloatTimeDomainData(sampleBuffer);
+
+        const rms = calculateRms(sampleBuffer);
+        const threshold = Number(sensitivity.value) / 1000;
+        const level = Math.min(100, Math.max(0, (rms / 0.18) * 100));
+        meterFill.style.width = `${level}%`;
+
+        if (rms >= threshold) {
+          const detected = yinPitch(
+            sampleBuffer,
+            audioContext.sampleRate,
+            38,
+            1800
+          );
+
+          if (detected && detected.probability >= 0.72) {
+            frequencyHistory.push(detected.frequency);
+
+            if (frequencyHistory.length > 7) {
+              frequencyHistory.shift();
+            }
+
+            const stableFrequency = median(frequencyHistory);
+            showPitch(stableFrequency, detected.probability);
+            lastDetectedAt = timestamp;
+          } else if (timestamp - lastDetectedAt > 450) {
+            showNoStablePitch("Sonido sin una altura estable");
+          }
+        } else if (timestamp - lastDetectedAt > 350) {
+          frequencyHistory = [];
+          showNoStablePitch("Esperando una nota clara");
+        }
+
+        animationFrame = requestAnimationFrame(detectLoop);
+      }
+
+      function showPitch(frequency, probability) {
+        const referenceA = Number(concertA.value);
+        const midi = 69 + 12 * Math.log2(frequency / referenceA);
+        const roundedMidi = Math.round(midi);
+        const noteIndex = ((roundedMidi % 12) + 12) % 12;
+        const octave = Math.floor(roundedMidi / 12) - 1;
+        const cents = Math.round((midi - roundedMidi) * 100);
+
+        const sharpName = NOTE_NAMES_SHARP[noteIndex];
+        const flatName = NOTE_NAMES_FLAT[noteIndex];
+
+        noteEl.textContent = sharpName;
+        octaveEl.textContent = String(octave);
+        alternateEl.textContent = sharpName !== flatName ? `También: ${flatName}${octave}` : "";
+        frequencyEl.textContent = `${frequency.toFixed(1)} Hz`;
+        eyebrow.textContent = "Nota detectada";
+
+        const confidence = Math.round(probability * 100);
+        const centsText = cents === 0
+          ? "Nota centrada"
+          : `${Math.abs(cents)} cent ${cents > 0 ? "sobre" : "bajo"} la nota`;
+
+        messageEl.textContent = `${centsText} · señal ${confidence}%`;
+        messageEl.classList.remove("error");
+      }
+
+      function showNoStablePitch(text) {
+        noteEl.textContent = "—";
+        octaveEl.textContent = "";
+        alternateEl.textContent = "";
+        eyebrow.textContent = "Escuchando";
+        frequencyEl.textContent = text;
+        messageEl.textContent = "Acerca el sonido y evita ruido de fondo.";
+      }
+
+      function showError(text) {
+        status.classList.remove("active");
+        statusText.textContent = "Sin acceso";
+        eyebrow.textContent = "Error";
+        noteEl.textContent = "!";
+        octaveEl.textContent = "";
+        alternateEl.textContent = "";
+        frequencyEl.textContent = "Micrófono no disponible";
+        messageEl.textContent = text;
+        messageEl.classList.add("error");
+      }
+
+      function calculateRms(buffer) {
+        let sum = 0;
+        for (let i = 0; i < buffer.length; i++) {
+          sum += buffer[i] * buffer[i];
+        }
+        return Math.sqrt(sum / buffer.length);
+      }
+
+      function median(values) {
+        const sorted = [...values].sort((a, b) => a - b);
+        const middle = Math.floor(sorted.length / 2);
+
+        return sorted.length % 2
+          ? sorted[middle]
+          : (sorted[middle - 1] + sorted[middle]) / 2;
+      }
+
+      /*
+       * Implementación ligera del algoritmo YIN.
+       * Devuelve frecuencia y probabilidad aproximada de detección.
+       */
+      function yinPitch(buffer, sampleRate, minFrequency, maxFrequency) {
+        const maxTau = Math.min(
+          Math.floor(sampleRate / minFrequency),
+          Math.floor(buffer.length / 2)
+        );
+        const minTau = Math.max(2, Math.floor(sampleRate / maxFrequency));
+
+        const yinBuffer = new Float32Array(maxTau + 1);
+
+        for (let tau = 1; tau <= maxTau; tau++) {
+          let difference = 0;
+          const limit = buffer.length - tau;
+
+          for (let i = 0; i < limit; i++) {
+            const delta = buffer[i] - buffer[i + tau];
+            difference += delta * delta;
+          }
+
+          yinBuffer[tau] = difference;
+        }
+
+        yinBuffer[0] = 1;
+        let runningSum = 0;
+
+        for (let tau = 1; tau <= maxTau; tau++) {
+          runningSum += yinBuffer[tau];
+          yinBuffer[tau] = runningSum === 0
+            ? 1
+            : (yinBuffer[tau] * tau) / runningSum;
+        }
+
+        const yinThreshold = 0.14;
+        let tauEstimate = -1;
+
+        for (let tau = minTau; tau <= maxTau; tau++) {
+          if (yinBuffer[tau] < yinThreshold) {
+            while (
+              tau + 1 <= maxTau &&
+              yinBuffer[tau + 1] < yinBuffer[tau]
+            ) {
+              tau++;
+            }
+            tauEstimate = tau;
+            break;
+          }
+        }
+
+        if (tauEstimate === -1) {
+          let bestTau = minTau;
+          for (let tau = minTau + 1; tau <= maxTau; tau++) {
+            if (yinBuffer[tau] < yinBuffer[bestTau]) {
+              bestTau = tau;
+            }
+          }
+
+          if (yinBuffer[bestTau] > 0.35) {
+            return null;
+          }
+
+          tauEstimate = bestTau;
+        }
+
+        const betterTau = parabolicInterpolation(yinBuffer, tauEstimate);
+        const frequency = sampleRate / betterTau;
+        const probability = Math.max(0, Math.min(1, 1 - yinBuffer[tauEstimate]));
+
+        if (
+          !Number.isFinite(frequency) ||
+          frequency < minFrequency ||
+          frequency > maxFrequency
+        ) {
+          return null;
+        }
+
+        return { frequency, probability };
+      }
+
+      function parabolicInterpolation(array, index) {
+        const left = index > 0 ? array[index - 1] : array[index];
+        const center = array[index];
+        const right = index + 1 < array.length ? array[index + 1] : array[index];
+        const denominator = left - 2 * center + right;
+
+        if (Math.abs(denominator) < 1e-12) {
+          return index;
+        }
+
+        return index + 0.5 * (left - right) / denominator;
+      }
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden && running && audioContext?.state === "running") {
+          audioContext.suspend().catch(() => {});
+        } else if (!document.hidden && running && audioContext?.state === "suspended") {
+          audioContext.resume().catch(() => {});
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
